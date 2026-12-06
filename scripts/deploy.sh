@@ -29,11 +29,16 @@ fi
 log "Validating Docker Compose configuration"
 docker compose -f "$COMPOSE_FILE" config --quiet
 
-log "Pulling container images"
-docker compose -f "$COMPOSE_FILE" pull
+if [[ "${LOCAL_IMAGE_ONLY:-false}" == "true" ]]; then
+    log "Using locally available images"
+    docker compose -f "$COMPOSE_FILE" up -d --pull never
+else
+    log "Pulling container images"
+    docker compose -f "$COMPOSE_FILE" pull
 
-log "Starting application containers"
-docker compose -f "$COMPOSE_FILE" up -d
+    log "Starting application containers"
+    docker compose -f "$COMPOSE_FILE" up -d
+fi
 
 log "Performing application health check"
 ./scripts/healthcheck.sh

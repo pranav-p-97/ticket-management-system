@@ -5,7 +5,7 @@ exec > >(tee -a /var/log/ticket-bootstrap.log) 2>&1
 
 echo "Starting server configuration"
 
-dnf install -y docker git curl
+dnf install -y docker git
 
 systemctl enable --now docker
 

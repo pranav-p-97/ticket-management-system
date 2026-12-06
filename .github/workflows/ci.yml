@@ -85,7 +85,7 @@ jobs:
           ENV
 
       - name: Deploy application
-        run: ./scripts/deploy.sh
+        run: ./scripts/deploy-with-rollback.sh
 
       - name: Verify deployed image
         run: |
@@ -101,6 +101,41 @@ jobs:
         run: |
           curl -fsS http://localhost:8000/
           curl -fsS http://localhost:8000/tickets
+
+      - name: Test automatic rollback
+        run: |
+          set -euo pipefail
+
+          BEFORE_ID=$(docker inspect ticket-api --format='{{.Image}}')
+          DB_BEFORE=$(docker inspect ticket-db --format='{{.Id}}')
+          DATA_BEFORE=$(curl -fsS http://localhost:8000/tickets)
+
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          docker build -t "$IMAGE:faulty-local" - <<EOF
+          FROM $IMAGE:$IMAGE_TAG
+          CMD ["python", "-c", "raise RuntimeError('Simulated deployment failure')"]
+          EOF
+
+          RESULT=0
+
+          LOCAL_IMAGE_ONLY=true IMAGE_TAG=faulty-local \
+            ./scripts/deploy-with-rollback.sh || RESULT=$?
+
+          test "$RESULT" -eq 1
+
+          AFTER_ID=$(docker inspect ticket-api --format='{{.Image}}')
+          DB_AFTER=$(docker inspect ticket-db --format='{{.Id}}')
+
+          test "$BEFORE_ID" = "$AFTER_ID"
+          test "$DB_BEFORE" = "$DB_AFTER"
+
+          ./scripts/healthcheck.sh
+
+          DATA_AFTER=$(curl -fsS http://localhost:8000/tickets)
+          test "$DATA_BEFORE" = "$DATA_AFTER"
+
+          echo "SUCCESS: Automated rollback validation passed"
 
       - name: Cleanup deployment environment
         if: always()

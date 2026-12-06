@@ -16,7 +16,7 @@ services:
       retries: 10
 
   api:
-    image: ghcr.io/pranav-p-97/ticket-management-system:latest
+    image: ghcr.io/pranav-p-97/ticket-management-system:${IMAGE_TAG:-latest}
     container_name: ticket-api
     restart: unless-stopped
     environment:

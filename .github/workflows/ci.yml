@@ -54,3 +54,54 @@ jobs:
           tags: |
             ${{ steps.image.outputs.name }}:latest
             ${{ steps.image.outputs.name }}:${{ github.sha }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      packages: read
+
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure deployment environment
+        run: |
+          umask 077
+          PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$PASSWORD"
+
+          cat > .env <<ENV
+          POSTGRES_DB=ticketdb
+          POSTGRES_USER=ticketuser
+          POSTGRES_PASSWORD=$PASSWORD
+          POSTGRES_HOST=database
+          POSTGRES_PORT=5432
+          ENV
+
+      - name: Deploy application
+        run: ./scripts/deploy.sh
+
+      - name: Verify deployed image
+        run: |
+          EXPECTED="ghcr.io/${GITHUB_REPOSITORY,,}:${IMAGE_TAG}"
+          ACTUAL=$(docker inspect ticket-api --format='{{.Config.Image}}')
+
+          echo "Expected image: $EXPECTED"
+          echo "Running image: $ACTUAL"
+
+          test "$EXPECTED" = "$ACTUAL"
+
+      - name: Run API smoke tests
+        run: |
+          curl -fsS http://localhost:8000/
+          curl -fsS http://localhost:8000/tickets
+
+      - name: Cleanup deployment environment
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v

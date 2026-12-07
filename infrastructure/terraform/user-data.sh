@@ -44,4 +44,43 @@ docker compose version
 git --version
 free -h
 
+echo "Configuring AWS Systems Manager"
+
+if ! rpm -q amazon-ssm-agent > /dev/null 2>&1; then
+    dnf install -y amazon-ssm-agent
+fi
+
+systemctl enable --now amazon-ssm-agent
+
+echo "Preparing application directory"
+
+APP_DIR="/opt/ticket-management-system"
+
+if [ ! -d "$APP_DIR/.git" ]; then
+    git clone https://github.com/pranav-p-97/ticket-management-system.git "$APP_DIR"
+fi
+
+cd "$APP_DIR"
+
+if [ ! -f .env ]; then
+    umask 077
+    PASSWORD=$(openssl rand -hex 24)
+
+    cat > .env <<ENV
+POSTGRES_DB=ticketdb
+POSTGRES_USER=ticketuser
+POSTGRES_PASSWORD=$PASSWORD
+POSTGRES_HOST=database
+POSTGRES_PORT=5432
+ENV
+
+    unset PASSWORD
+fi
+
+chmod 600 .env
+
+systemctl is-active amazon-ssm-agent
+
+touch /var/lib/ticket-bootstrap-complete
+
 echo "Server configuration completed successfully"

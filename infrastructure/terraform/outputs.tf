@@ -42,3 +42,13 @@ output "ssh_tunnel_command" {
   description = "Access FastAPI securely through SSH"
   value       = "ssh -i ~/.ssh/ticket-management-key.pem -N -L 8000:127.0.0.1:8000 ec2-user@${aws_instance.app.public_ip}"
 }
+
+output "github_deploy_role_arn" {
+  description = "IAM role assumed by GitHub Actions using OIDC"
+  value       = aws_iam_role.github_deploy.arn
+}
+
+output "ec2_ssm_role_name" {
+  description = "IAM role used by EC2 for Systems Manager"
+  value       = aws_iam_role.ec2_ssm.name
+}

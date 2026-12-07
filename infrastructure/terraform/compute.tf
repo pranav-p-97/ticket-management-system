@@ -9,6 +9,7 @@ resource "aws_instance" "app" {
   vpc_security_group_ids      = [aws_security_group.ec2.id]
   key_name                    = aws_key_pair.deployment.key_name
   associate_public_ip_address = true
+  iam_instance_profile        = aws_iam_instance_profile.ec2_ssm.name
 
   user_data                   = file("${path.module}/user-data.sh")
   user_data_replace_on_change = true
@@ -30,6 +31,7 @@ resource "aws_instance" "app" {
   }
 
   depends_on = [
+    aws_iam_role_policy_attachment.ec2_ssm,
     aws_route_table_association.public,
     aws_vpc_security_group_egress_rule.outbound
   ]

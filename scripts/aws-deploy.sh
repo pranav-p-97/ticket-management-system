@@ -43,4 +43,11 @@ test "$EXPECTED" = "$ACTUAL"
 
 docker compose -f docker-compose.prod.yml ps
 
+echo "Waiting for container health checks"
+
+IMAGE_TAG="$TARGET_SHA" docker compose -f docker-compose.prod.yml up -d --pull never --wait --wait-timeout 120
+
+echo "Running post-deployment monitoring"
+./scripts/monitor.sh
+
 echo "SUCCESS: AWS deployment verified"
